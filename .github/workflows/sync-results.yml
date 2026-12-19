@@ -1,0 +1,34 @@
+name: Synchro résultats D1 (sportkipik)
+
+# Plusieurs passages par jour : le soir des matchs, puis le lendemain matin et
+# midi (sportkipik publie parfois le compte rendu le lendemain). Quand aucun
+# match joué n'attend de résultat, le script s'arrête tout de suite.
+# Heures en UTC : 19h, 21h, 22h30 UTC = 20h, 22h, 23h30 à Bruxelles (hiver).
+on:
+  schedule:
+    - cron: '0 19,21 * * *'
+    - cron: '30 22 * * *'
+    - cron: '0 7,11 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test à blanc (n’écrit rien)'
+        type: boolean
+        default: true
+
+concurrency: sync-results
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Encoder les résultats manquants
+        run: node scripts/sync-results.mjs
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
